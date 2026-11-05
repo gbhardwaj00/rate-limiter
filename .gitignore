@@ -1,0 +1,12 @@
+# Binaries and build output
+/rate-limiter
+*.exe
+
+# Environment files, never commit real credentials
+.env
+.env.local
+
+# Mac and editor files
+.DS_Store
+.idea/
+.vscode/

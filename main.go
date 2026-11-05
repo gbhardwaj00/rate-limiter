@@ -2,7 +2,8 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
+	"os"
 
 	"net/http"
 )
@@ -13,8 +14,12 @@ func main() {
 		fmt.Fprintf(w, "OK %s", r.URL.Path)
 	})
 
-	err := http.ListenAndServe(":8080", nil)
+	addr := os.Getenv("PORT")
+	if addr == "" {
+		addr = "8080"
+	}
+	err := http.ListenAndServe(":"+addr, nil)
 	if err != nil {
-		log.Fatal("ListenAndServe: ", err)
+		slog.Error("ListenAndServe: ", "err", err)
 	}
 }
