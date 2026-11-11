@@ -11,7 +11,7 @@ func TestAllowsFirst100BlocksNext(t *testing.T) {
 	refillPerMinute := 100
 	rateLimiter := NewLimiter(bucketCapacity, refillPerMinute)
 	now := time.Now()
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		allowed := rateLimiter.Allow("user-id-1", now)
 		if !allowed {
 			t.Fatalf("request %d: expected allowed, got blocked", i+1)
