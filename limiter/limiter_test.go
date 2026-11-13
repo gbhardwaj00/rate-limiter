@@ -105,17 +105,26 @@ func TestConcurrentBurstNoOverAllow(t *testing.T) {
 	refillPerMinute := 100
 	rateLimiter := NewLimiter(bucketCapacity, refillPerMinute)
 	var wg sync.WaitGroup
-	var count atomic.Int64
+	var countUser1 atomic.Int64
+	var countUser2 atomic.Int64
 	now := time.Now()
 	for range 200 {
 		wg.Go(func() {
 			if rateLimiter.Allow("user-id-1", now) {
-				count.Add(1)
+				countUser1.Add(1)
+			}
+		})
+		wg.Go(func() {
+			if rateLimiter.Allow("user-id-2", now) {
+				countUser2.Add(1)
 			}
 		})
 	}
 	wg.Wait()
-	if count.Load() != 100 {
-		t.Fatalf("Concurrency logic failed, expected 100 passed requests, got %d", count.Load())
+	if countUser1.Load() != 100 {
+		t.Errorf("Concurrency logic failed for user-id-1, expected 100 passed requests, got %d", countUser1.Load())
+	}
+	if countUser2.Load() != 100 {
+		t.Fatalf("Concurrency logic failed for user-id-2, expected 100 passed requests, got %d", countUser2.Load())
 	}
 }
