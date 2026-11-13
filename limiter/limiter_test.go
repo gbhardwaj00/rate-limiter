@@ -1,6 +1,8 @@
 package limiter
 
 import (
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -99,5 +101,21 @@ func TestRefillStoresLeftoverTime(t *testing.T) {
 // Test concurrency of requests for one user, only 100 should be allowed
 // run with : go test -race ./...
 func TestConcurrentBurstNoOverAllow(t *testing.T) {
-	t.Skip("TODO")
+	bucketCapacity := 100
+	refillPerMinute := 100
+	rateLimiter := NewLimiter(bucketCapacity, refillPerMinute)
+	var wg sync.WaitGroup
+	var count atomic.Int64
+	now := time.Now()
+	for range 200 {
+		wg.Go(func() {
+			if rateLimiter.Allow("user-id-1", now) {
+				count.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if count.Load() != 100 {
+		t.Fatalf("Concurrency logic failed, expected 100 passed requests, got %d", count.Load())
+	}
 }
