@@ -98,7 +98,7 @@ func TestRefillStoresLeftoverTime(t *testing.T) {
 	}
 }
 
-// Test concurrency of requests for one user, only 100 should be allowed
+// Test concurrency of requests for two separate users, only 100req/user should be allowed
 // run with : go test -race ./...
 func TestConcurrentBurstNoOverAllow(t *testing.T) {
 	bucketCapacity := 100
@@ -125,6 +125,6 @@ func TestConcurrentBurstNoOverAllow(t *testing.T) {
 		t.Errorf("Concurrency logic failed for user-id-1, expected 100 passed requests, got %d", countUser1.Load())
 	}
 	if countUser2.Load() != 100 {
-		t.Fatalf("Concurrency logic failed for user-id-2, expected 100 passed requests, got %d", countUser2.Load())
+		t.Errorf("Concurrency logic failed for user-id-2, expected 100 passed requests, got %d", countUser2.Load())
 	}
 }
