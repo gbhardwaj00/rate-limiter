@@ -34,7 +34,7 @@ func main() {
 			http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
 			return
 		}
-		fmt.Fprintf(w, "Allowed %s with UserID: %v", r.URL.Path, userID)
+		fmt.Fprintf(w, "Allowed %s with UserID: %s", r.URL.Path, userID)
 	})
 
 	port := os.Getenv("PORT")
