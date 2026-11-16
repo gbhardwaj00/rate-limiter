@@ -27,3 +27,4 @@ func generateBucketKey(userID string) string {
 func (r *RedisRateLimiter) Allow(userID string, now time.Time) (bool, error) {
 	return false, nil
 }
+
