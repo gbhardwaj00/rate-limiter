@@ -68,7 +68,7 @@ func (r *RedisRateLimiter) Allow(userID string, now time.Time) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		err = r.client.Expire(ctx, key, time.Duration(r.bucketCapacity)*timePerToken).Err()
+		err = r.client.PExpire(ctx, key, time.Duration(r.bucketCapacity)*timePerToken).Err()
 		if err != nil {
 			return false, err
 		}
