@@ -84,10 +84,51 @@ func TestRedisSharedAcrossInstances(t *testing.T) {
 }
 
 // Two users on the same Redis have separate buckets.
-// Use up all of user A's 100 tokens: user B still gets 100 allowed,
-// then is blocked on the 101st, and user A stays blocked.
+// Users A and B alternate 100 requests each on one limiter: all 200 allowed,
+// then each user's 101st request is blocked. If users shared a bucket, the
+// limit would be hit at request 101 overall (A's 51st) and this would fail.
 func TestRedisSeparateUsers(t *testing.T) {
-	t.Skip("TODO")
+	redisClient := newTestRedisClient(t)
+	userA := t.Name() + "-a"
+	userB := t.Name() + "-b"
+	resetBucket(t, userA, redisClient)
+	resetBucket(t, userB, redisClient)
+	bucketCapacity := 100
+	refillPerMinute := 100
+	redisLimiter := NewRedisRateLimiter(redisClient, bucketCapacity, refillPerMinute)
+	now := time.Now()
+
+	for i := range 100 {
+		allowed, err := redisLimiter.Allow(userA, now)
+		if err != nil {
+			t.Fatalf("request %d for user-a: unexpected error: %v", i+1, err)
+		}
+		if !allowed {
+			t.Fatalf("Expected allowed, got blocked for req no: %d for user-a", i+1)
+		}
+		allowed, err = redisLimiter.Allow(userB, now)
+		if err != nil {
+			t.Fatalf("request %d for user-b: unexpected error: %v", i+1, err)
+		}
+		if !allowed {
+			t.Fatalf("Expected allowed, got blocked for req no: %d for user-b", i+1)
+		}
+	}
+
+	allowed, err := redisLimiter.Allow(userA, now)
+	if err != nil {
+		t.Fatalf("request %d for user-a: unexpected error: %v", 101, err)
+	}
+	if allowed {
+		t.Fatalf("Expected blocked, got allowed for req no: %d for user-a", 101)
+	}
+	allowed, err = redisLimiter.Allow(userB, now)
+	if err != nil {
+		t.Fatalf("request %d for user-b: unexpected error: %v", 101, err)
+	}
+	if allowed {
+		t.Fatalf("Expected blocked, got allowed for req no: %d for user-b", 101)
+	}
 }
 
 // A bucket's key expires once the bucket would be full again, and the next
