@@ -138,7 +138,55 @@ func TestRedisSeparateUsers(t *testing.T) {
 // after 1s), use up its token, wait past the TTL, then check that the key is
 // gone and the next request is allowed.
 func TestRedisKeyExpiresToFreshBucket(t *testing.T) {
-	t.Skip("TODO")
+	client := newTestRedisClient(t)
+	// filling the whole bucket in 0.6s so that the key expires quick for the testing
+	bucketCapacity := 1
+	refillPerMinute := 100
+	rl := NewRedisRateLimiter(client, bucketCapacity, refillPerMinute)
+	userID := t.Name()
+	resetBucket(t, userID, client)
+	ctx := context.Background()
+
+	// first request to initiate a bucket in Redis
+	now := time.Now()
+	allowed, err := rl.Allow(userID, now)
+	if err != nil {
+		t.Fatalf("first request: unexpected error: %v", err)
+	}
+	if !allowed {
+		t.Fatalf("Expected user's first request to be allowed")
+	}
+	allowed, err = rl.Allow(userID, now)
+	if err != nil {
+		t.Fatalf("second request: unexpected error: %v", err)
+	}
+	if allowed {
+		t.Fatalf("Expected user's second request to be blocked")
+	}
+	// check that the key exists at now
+	exists, err := client.Exists(ctx, generateBucketKey(userID)).Result()
+	if err != nil {
+		t.Fatalf("first exist check unexpected redis error: %v", err)
+	}
+	if exists != 1 {
+		t.Fatalf("Expected the key to exist before the expiration time")
+	}
+	time.Sleep(time.Second)
+	exists, err = client.Exists(ctx, generateBucketKey(userID)).Result()
+	if err != nil {
+		t.Fatalf("second exist check unexpected redis error: %v", err)
+	}
+	if exists != 0 {
+		t.Fatalf("Expected the key to be expired after redis key expiry time")
+	}
+	// send a new request to check if a new bucket is created
+	allowed, err = rl.Allow(userID, now)
+	if err != nil {
+		t.Fatalf("second fresh bucket request: unexpected error: %v", err)
+	}
+	if !allowed {
+		t.Fatalf("Expected user's second fresh bucket's request to be allowed")
+	}
 }
 
 // 200 goroutines split across two instances, same user, same `now`:
