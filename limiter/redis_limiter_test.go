@@ -154,5 +154,18 @@ func TestRedisConcurrentBurstNoOverAllow(t *testing.T) {
 // The error lets the handler answer 503 and log the cause, so a Redis
 // outage is never mistaken for a user who used up their tokens (429).
 func TestRedisDownFailsClosed(t *testing.T) {
-	t.Skip("TODO")
+	// No command retries: keeps this test fast (about 0.4s instead of 1.7s).
+	client := redis.NewClient(&redis.Options{Addr: "localhost:6390", MaxRetries: -1})
+	t.Cleanup(func() { client.Close() })
+	bucketCapacity := 100
+	refillPerMinute := 100
+	redisLimiter := NewRedisRateLimiter(client, bucketCapacity, refillPerMinute)
+	userID := t.Name()
+	allowed, err := redisLimiter.Allow(userID, time.Now())
+	if err == nil {
+		t.Fatalf("Expected a redis server error(fail closed)")
+	}
+	if allowed {
+		t.Fatalf("expected blocked (fail closed), got allowed")
+	}
 }
