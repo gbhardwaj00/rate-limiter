@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"os"
@@ -9,6 +10,8 @@ import (
 	"net/http"
 
 	"rate-limiter/limiter"
+
+	"github.com/redis/go-redis/v9"
 )
 
 func main() {
@@ -17,7 +20,26 @@ func main() {
 
 	bucketCapacity := 100
 	refillPerMinute := 100
-	rl := limiter.NewLimiter(bucketCapacity, refillPerMinute)
+	ctx := context.Background()
+	var rl limiter.RateLimiter
+	var limiterType string
+	if os.Getenv("LIMITER") == "redis" {
+		addr := os.Getenv("REDIS_ADDR")
+		if addr == "" {
+			addr = "localhost:6379"
+		}
+		client := redis.NewClient(&redis.Options{Addr: addr})
+		if err := client.Ping(ctx).Err(); err != nil {
+			slog.Error("redis not available", "err", err)
+			os.Exit(1)
+		}
+		rl = limiter.NewRedisRateLimiter(client, bucketCapacity, refillPerMinute)
+		limiterType = "redis"
+	} else {
+		rl = limiter.NewLimiter(bucketCapacity, refillPerMinute)
+		limiterType = "memory"
+	}
+	slog.Info("limiter selected", "type", limiterType)
 
 	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "OK")
@@ -30,7 +52,13 @@ func main() {
 			return
 		}
 		now := time.Now()
-		if !rl.Allow(userID, now) {
+		allowed, err := rl.Allow(userID, now)
+		if err != nil {
+			slog.Error("rate limiter failed", "err", err, "user", userID)
+			http.Error(w, "service unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if !allowed {
 			http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
 			return
 		}

@@ -26,7 +26,7 @@ func NewLimiter(bucketCapacity int, refillPerMinute int) *Limiter {
 	}
 }
 
-func (l *Limiter) Allow(userID string, now time.Time) bool {
+func (l *Limiter) Allow(userID string, now time.Time) (bool, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -54,7 +54,7 @@ func (l *Limiter) Allow(userID string, now time.Time) bool {
 
 	if bucket.tokens >= 1 {
 		bucket.tokens -= 1
-		return true
+		return true, nil
 	}
-	return false
+	return false, nil
 }
