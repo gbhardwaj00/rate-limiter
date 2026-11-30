@@ -51,6 +51,7 @@ func (r *RedisRateLimiter) Allow(userID string, now time.Time) (bool, error) {
 		}
 		lastRefill = time.Unix(0, n)
 	}
+	// lazy refill: calculate how many tokens to add based on time elapsed since last refill
 	elapsed := now.Sub(lastRefill)
 	timePerToken := time.Minute / time.Duration(r.refillPerMinute)
 	if elapsed > 0 {

@@ -2,6 +2,8 @@ package limiter
 
 import (
 	"context"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -194,7 +196,50 @@ func TestRedisKeyExpiresToFreshBucket(t *testing.T) {
 // EXPECTED TO FAIL in Phase 1C: separate read and write calls let two
 // requests both read the last token. Phase 1D's Lua script fixes this.
 func TestRedisConcurrentBurstNoOverAllow(t *testing.T) {
-	t.Skip("TODO")
+	t.Skip("known race: separate HGetAll/HSet calls over-allow (200/200 in 1C); fixed by Lua script in Phase 1D")
+	bucketCapacity := 100
+	refillPerMinute := 100
+	clientA := newTestRedisClient(t)
+	clientB := newTestRedisClient(t)
+	rlA := NewRedisRateLimiter(clientA, bucketCapacity, refillPerMinute)
+	rlB := NewRedisRateLimiter(clientB, bucketCapacity, refillPerMinute)
+	now := time.Now()
+	userID := t.Name()
+	ctx := context.Background()
+	resetBucket(t, userID, clientA)
+
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	var count atomic.Int64
+
+	for i := range 200 {
+		// alternating limiters in goroutines
+		limiter := rlA
+		if i%2 == 1 {
+			limiter = rlB
+		}
+		wg.Go(func() {
+			<-start
+			allowed, err := limiter.Allow(userID, now)
+			if err != nil {
+				t.Errorf("Redis service not working %v", err)
+			}
+			if allowed {
+				count.Add(1)
+			}
+		})
+	}
+	close(start)
+	wg.Wait()
+	tokensStr, err := clientA.HGet(ctx, generateBucketKey(userID), "tokens").Result()
+	if err != nil {
+		t.Fatalf("reading tokens: %v", err)
+	}
+	t.Logf("tokens left in Redis after the burst: %s", tokensStr)
+	finalCount := count.Load()
+	if finalCount != 100 {
+		t.Fatalf("Concurrency logic failed, expected 100 passed reqs, got: %d", finalCount)
+	}
 }
 
 // Limiter pointed at an address with no Redis (for example localhost:6390):
