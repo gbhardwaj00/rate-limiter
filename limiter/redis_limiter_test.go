@@ -196,7 +196,6 @@ func TestRedisKeyExpiresToFreshBucket(t *testing.T) {
 // EXPECTED TO FAIL in Phase 1C: separate read and write calls let two
 // requests both read the last token. Phase 1D's Lua script fixes this.
 func TestRedisConcurrentBurstNoOverAllow(t *testing.T) {
-	t.Skip("known race: separate HGetAll/HSet calls over-allow (200/200 in 1C); fixed by Lua script in Phase 1D")
 	bucketCapacity := 100
 	refillPerMinute := 100
 	clientA := newTestRedisClient(t)
