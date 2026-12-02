@@ -193,8 +193,8 @@ func TestRedisKeyExpiresToFreshBucket(t *testing.T) {
 
 // 200 goroutines split across two instances, same user, same `now`:
 // exactly 100 allowed.
-// EXPECTED TO FAIL in Phase 1C: separate read and write calls let two
-// requests both read the last token. Phase 1D's Lua script fixes this.
+// Guards the Lua script's atomicity: with separate read and write calls, this
+// allowed all 200.
 func TestRedisConcurrentBurstNoOverAllow(t *testing.T) {
 	bucketCapacity := 100
 	refillPerMinute := 100
