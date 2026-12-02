@@ -96,6 +96,7 @@ Measured on one laptop with [`hey`](https://github.com/rakyll/hey), three runs p
 
 - **The race:** the first Redis version read the bucket, decided in Go, then wrote it back as separate commands. Concurrent requests read the same token count, so it allowed about five times the limit with only 10 clients. Moving the whole decision into one Lua script fixed that.
 - **The cost of sharing state:** the Redis limiter has about a quarter of the in-memory throughput in this setup, because every request makes a network round trip.
+- **Two servers, one limit:** two server processes sharing one Redis got 200 requests each at the same time for one user. One allowed 34 and the other 66, exactly 100 in total.
 - **Caveat:** the Lua runs were on a different day from the other two columns, so treat small speed differences between the Redis versions as noise.
 
 ## Design notes
